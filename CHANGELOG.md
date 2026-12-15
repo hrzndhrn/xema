@@ -1,5 +1,6 @@
 # Changelog
 
+## 0.17.11 - 2026/12/15
 ## 0.17.10 - 2026/10/27
 
 + Count `min_length` and `max_length` in code points rather than graphemes.
