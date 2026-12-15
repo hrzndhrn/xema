@@ -82,7 +82,7 @@ defmodule Xema.Mixfile do
       # dev/test
       {:benchee, "~> 1.0", only: :dev, runtime: false},
       {:credo, "~> 1.1", only: [:dev, :test], runtime: false},
-      {:cowboy, "~> 2.0", only: [:dev, :test]},
+      {:bypass, "~> 2.1", only: :test},
       {:decimal, "~> 1.0 or ~> 2.0 or ~> 3.0", optional: true},
       {:dialyxir, "~> 1.0", only: :dev, runtime: false},
       {:elixir_uuid, "~> 1.2", only: [:dev, :test]},
