@@ -7,7 +7,7 @@ defmodule Xema.RefRemoteTest do
   alias Xema.{Ref, Schema, SchemaError, ValidationError}
 
   test "http server" do
-    assert %{body: body} = HTTPoison.get!("http://localhost:1234/folder/folderInteger.exon")
+    assert %{body: body} = HttpClient.get!("http://localhost:1234/folder/folderInteger.exon")
 
     assert body == File.read!("test/fixtures/remote/folder/folderInteger.exon")
   end

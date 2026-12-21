@@ -87,7 +87,6 @@ defmodule Xema.Mixfile do
       {:elixir_uuid, "~> 1.2", only: [:dev, :test]},
       {:ex_doc, "~> 0.19", only: :dev, runtime: false},
       {:excoveralls, "~> 0.10", only: :test},
-      {:httpoison, "~> 3.0", only: :test},
       {:jason, "~> 1.1", only: [:dev, :test]}
     ]
   end
