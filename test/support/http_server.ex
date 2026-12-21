@@ -1,19 +1,20 @@
 defmodule HttpServer do
   @moduledoc false
 
-  @spec start(keyword) :: {:ok, any}
+  @spec start(keyword) :: {:ok, pid}
   def start(opts) do
-    dispatch =
-      :cowboy_router.compile([
-        {:_,
-         [
-           {"/[...]", :cowboy_static, {:dir, opts[:dir]}}
-         ]}
-      ])
+    {:ok, _apps} = Application.ensure_all_started(:inets)
 
-    ranch_opts = [{:port, opts[:port]}]
-    cowboy_opts = %{env: %{dispatch: dispatch}}
+    root = opts |> Keyword.fetch!(:dir) |> Path.expand() |> to_charlist()
 
-    {:ok, _} = :cowboy.start_clear("http_server", ranch_opts, cowboy_opts)
+    {:ok, _pid} =
+      :inets.start(:httpd,
+        port: Keyword.fetch!(opts, :port),
+        server_name: ~c"xema_test",
+        server_root: root,
+        document_root: root,
+        bind_address: ~c"localhost",
+        modules: [:mod_get]
+      )
   end
 end

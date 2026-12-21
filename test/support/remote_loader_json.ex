@@ -18,14 +18,14 @@ defmodule Test.RemoteLoaderJson do
     do: File.read("test/support/json_schema/draft07.json")
 
   defp get(uri) do
-    case HTTPoison.get(uri) do
-      {:ok, %HTTPoison.Response{status_code: 200, body: body}} ->
+    case HttpClient.get(uri) do
+      {:ok, %{status: 200, body: body}} ->
         {:ok, body}
 
-      {:ok, %HTTPoison.Response{status_code: 404}} ->
+      {:ok, %{status: 404}} ->
         {:error, "Remote schema '#{uri}' not found."}
 
-      {:ok, %HTTPoison.Response{status_code: code}} ->
+      {:ok, %{status: code}} ->
         {:error, "code: #{code}"}
 
       {:error, reason} ->
