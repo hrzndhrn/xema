@@ -713,13 +713,13 @@ defmodule Xema do
   @spec cast(Xema.t(), term) :: {:ok, term} | {:error, term}
   def cast(xema, value, opts \\ [])
 
-  def cast(%Xema{schema: schema}, value, opts) do
-    cast(schema, value, opts)
+  def cast(%Xema{schema: schema} = xema, value, opts) do
+    cast(schema, value, Keyword.merge(opts, root: xema, master: xema))
   end
 
   def cast(%Schema{} = schema, value, opts) do
     with {:ok, result} <- do_cast(schema, value, opts, []),
-         :ok <- validate(schema, result) do
+         :ok <- validate(schema, result, Keyword.take(opts, [:root, :master])) do
       {:ok, result}
     else
       {:error, %ValidationError{}} = validation_error ->
@@ -739,6 +739,11 @@ defmodule Xema do
   end
 
   @spec do_cast(Schema.t(), term, keyword, list) :: {:ok, term} | {:error, term}
+  defp do_cast(%Schema{type: :any, ref: %Ref{}} = schema, value, opts, path) do
+    {schema, opts} = resolve_ref(schema, opts)
+    do_cast(schema, value, opts, path)
+  end
+
   defp do_cast(%Schema{} = schema, data, opts, path)
        when is_list(data) or is_tuple(data) or is_map(data) do
     with {:ok, values} <- cast_values(schema, data, opts, path),
@@ -758,6 +763,17 @@ defmodule Xema do
   end
 
   defp do_cast(nil, value, _opts, _path), do: {:ok, value}
+
+  # Circular references are not inlined and have to be resolved while casting.
+  @spec resolve_ref(Schema.t(), keyword) :: {Schema.t(), keyword}
+  defp resolve_ref(%Schema{type: :any, ref: %Ref{} = ref}, opts) do
+    case Ref.fetch_from_opts!(ref, opts) do
+      {%Xema{schema: schema}, opts} -> resolve_ref(schema, opts)
+      {%Schema{} = schema, opts} -> resolve_ref(schema, opts)
+    end
+  end
+
+  defp resolve_ref(schema, opts), do: {schema, opts}
 
   @spec castable_cast(Schema.t(), term) :: {:ok, term} | {:error, term}
   defp castable_cast(%Schema{} = schema, value) do
@@ -1141,6 +1157,8 @@ defmodule Xema do
     schemas
     |> Enum.reverse()
     |> Enum.reduce({nil, []}, fn schema, {result, errors} ->
+      {schema, opts} = resolve_ref(schema, opts)
+
       case cast(schema, data, opts) do
         {:ok, cast} ->
           {cast, errors}
