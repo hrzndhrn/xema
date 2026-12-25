@@ -713,13 +713,13 @@ defmodule Xema do
   @spec cast(Xema.t(), term) :: {:ok, term} | {:error, term}
   def cast(xema, value, opts \\ [])
 
-  def cast(%Xema{schema: schema}, value, opts) do
-    cast(schema, value, opts)
+  def cast(%Xema{schema: schema} = xema, value, opts) do
+    cast(schema, value, Keyword.merge(opts, root: xema, master: xema))
   end
 
   def cast(%Schema{} = schema, value, opts) do
     with {:ok, result} <- do_cast(schema, value, opts, []),
-         :ok <- validate(schema, result) do
+         :ok <- validate(schema, result, Keyword.take(opts, [:root, :master])) do
       {:ok, result}
     else
       {:error, %ValidationError{}} = validation_error ->
@@ -739,9 +739,19 @@ defmodule Xema do
   end
 
   @spec do_cast(Schema.t(), term, keyword, list) :: {:ok, term} | {:error, term}
+  defp do_cast(%Schema{type: :any, ref: %Ref{}} = schema, value, opts, path) do
+    case resolve_ref(schema, opts) do
+      {%Schema{type: :any, ref: %Ref{}}, _opts} ->
+        {:error, %{to: :any, value: value, path: Enum.reverse(path)}}
+
+      {schema, opts} ->
+        do_cast(schema, value, opts, path)
+    end
+  end
+
   defp do_cast(%Schema{} = schema, data, opts, path)
        when is_list(data) or is_tuple(data) or is_map(data) do
-    with {:ok, values} <- cast_values(schema, data, opts, path),
+    with {:ok, values} <- cast_values(schema, data, Keyword.delete(opts, :resolved), path),
          {:ok, cast} <- castable_cast(schema, values) do
       cast_combiner(schema, cast, opts, path)
     else
@@ -758,6 +768,24 @@ defmodule Xema do
   end
 
   defp do_cast(nil, value, _opts, _path), do: {:ok, value}
+
+  # Circular references are not inlined and have to be resolved while casting.
+  # `opts[:resolved]` holds the schemas already resolved for the current value. A
+  # ref that leads back to one of them would never end and is returned as it is.
+  @spec resolve_ref(Schema.t(), keyword) :: {Schema.t(), keyword}
+  defp resolve_ref(%Schema{type: :any, ref: %Ref{} = ref} = ref_schema, opts) do
+    {target, new_opts} = Ref.fetch_from_opts!(ref, opts)
+    schema = with %Xema{schema: schema} <- target, do: schema
+    resolved = Keyword.get(opts, :resolved, [])
+
+    if schema in resolved do
+      {ref_schema, opts}
+    else
+      resolve_ref(schema, Keyword.put(new_opts, :resolved, [schema | resolved]))
+    end
+  end
+
+  defp resolve_ref(schema, opts), do: {schema, opts}
 
   @spec castable_cast(Schema.t(), term) :: {:ok, term} | {:error, term}
   defp castable_cast(%Schema{} = schema, value) do
@@ -1141,6 +1169,8 @@ defmodule Xema do
     schemas
     |> Enum.reverse()
     |> Enum.reduce({nil, []}, fn schema, {result, errors} ->
+      {schema, opts} = resolve_ref(schema, opts)
+
       case cast(schema, data, opts) do
         {:ok, cast} ->
           {cast, errors}

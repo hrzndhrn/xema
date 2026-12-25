@@ -86,13 +86,15 @@ defmodule Xema.Ref do
 
   def fragment(%Ref{uri: %URI{fragment: fragment}}), do: "##{fragment}"
 
-  defp fetch_from_opts!(%Ref{pointer: "#", uri: nil}, opts),
+  @doc false
+  @spec fetch_from_opts!(Ref.t(), keyword) :: {struct, keyword}
+  def fetch_from_opts!(%Ref{pointer: "#", uri: nil}, opts),
     do: {opts[:root], opts}
 
-  defp fetch_from_opts!(%Ref{pointer: pointer, uri: nil}, opts),
+  def fetch_from_opts!(%Ref{pointer: pointer, uri: nil}, opts),
     do: {Map.fetch!(opts[:root].refs, pointer), opts}
 
-  defp fetch_from_opts!(%Ref{} = ref, opts) do
+  def fetch_from_opts!(%Ref{} = ref, opts) do
     case fetch!(ref, opts[:master], opts[:root]) do
       {:root, root} ->
         {root, Keyword.put(opts, :root, root)}
