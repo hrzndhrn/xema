@@ -85,6 +85,34 @@ defmodule Xema.Cast.RefTest do
     end
   end
 
+  describe "cast/2 with a ref that leads back to the same value" do
+    test "uses another any_of schema" do
+      schema = Xema.new(any_of: [:integer, {:ref, "#"}])
+
+      assert cast(schema, 1) == {:ok, 1}
+      assert cast(schema, "1") == {:ok, 1}
+      assert {:error, %CastError{value: "x"} = error} = cast(schema, "x")
+      assert Exception.message(error) =~ "cannot cast"
+    end
+
+    test "still casts nested data" do
+      schema = Xema.new(any_of: [:integer, {:list, items: {:ref, "#"}}, {:ref, "#"}])
+
+      assert cast(schema, ["1", ["2", ["3"]]]) == {:ok, [1, [2, [3]]]}
+    end
+
+    test "returns an error for refs that only refer to each other" do
+      schema =
+        Xema.new(
+          {:map,
+           properties: %{a: {:ref, "#/definitions/x"}},
+           definitions: %{x: {:ref, "#/definitions/y"}, y: {:ref, "#/definitions/x"}}}
+        )
+
+      assert {:error, %CastError{path: [:a]}} = cast(schema, %{a: 1})
+    end
+  end
+
   test "cast/2 with a not inlined ref" do
     schema =
       Xema.new(
